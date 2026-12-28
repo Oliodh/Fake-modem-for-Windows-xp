@@ -1,0 +1,5 @@
+# Big installers: get_downloads.ps1 fetches them
+downloads/
+__pycache__/
+*.pyc
+*.log

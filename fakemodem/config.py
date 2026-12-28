@@ -1,0 +1,101 @@
+"""Settings, read from fakemodem.ini (see the comments in that file)."""
+
+import os
+import socket
+
+try:
+    import configparser
+except ImportError:  # pragma: no cover
+    import ConfigParser as configparser
+
+
+def _ports(text):
+    text = text.strip().lower()
+    if text in ("all", "any", "*"):
+        return None
+    out = set()
+    for part in text.replace(" ", "").split(","):
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-", 1)
+            out.update(range(int(a), int(b) + 1))
+        else:
+            out.add(int(part))
+    return frozenset(out)
+
+
+def _list(text):
+    return [p.strip() for p in text.replace(";", ",").split(",") if p.strip()]
+
+
+class Config(object):
+    def __init__(self, path=None):
+        cp = configparser.RawConfigParser()
+        self.path = path
+        self.base = os.path.dirname(os.path.abspath(path)) if path else os.getcwd()
+        if path:
+            if not os.path.isfile(path):
+                raise SystemExit("Settings file not found: %s" % path)
+            cp.read(path)
+
+        def get(sec, key, default):
+            try:
+                return cp.get(sec, key).strip()
+            except (configparser.NoSectionError, configparser.NoOptionError):
+                return default
+
+        def flag(sec, key, default):
+            return get(sec, key, "yes" if default else "no").lower() in ("1", "yes", "true", "on")
+
+        def path_of(p):
+            if p and not os.path.isabs(p):
+                p = os.path.join(self.base, p)
+            return p
+
+        # [modem]
+        self.port = get("modem", "port", "COM9")
+        self.down_bps = int(get("modem", "speed_down", "56000"))
+        self.up_bps = int(get("modem", "speed_up", "33600"))
+        self.connect_text = get("modem", "connect_text", "CONNECT 56000")
+        self.dial_seconds = float(get("modem", "dial_seconds", "6"))
+        self.phone_numbers = set(_list(get("modem", "phone_numbers", "")))
+        self.carrier_on_dtr = flag("modem", "carrier_on_dtr", False)
+        # [sound]
+        self.sound = flag("sound", "enabled", True)
+        self.sound_volume = int(get("sound", "volume", "80"))
+        self.sound_file = path_of(get("sound", "sound_file", ""))
+        # [login]
+        self.require_login = flag("login", "require_login", True)
+        self.username = get("login", "username", "surfer")
+        self.password = get("login", "password", "")
+        # [network]
+        self.gateway_ip = get("network", "gateway_ip", "172.31.233.1")
+        self.client_ip = get("network", "client_ip", "172.31.233.2")
+        self.dns_servers = _list(get("network", "dns_servers", "9.9.9.9, 149.112.112.112"))
+        self.idle_minutes = int(get("network", "idle_minutes", "0"))
+        self.proxy_port = int(get("network", "proxy_port", "8080"))
+        self.https_helper = flag("network", "https_helper", True)
+        # [safety]
+        self.block_private = flag("safety", "block_private", True)
+        self.allow_lan_hosts = _list(get("safety", "allow_lan_hosts", ""))
+        self.allow_tcp_ports = _ports(get("safety", "allow_tcp_ports", "80,443,8080,8443"))
+        self.allow_udp_ports = _ports(get("safety", "allow_udp_ports", "123"))
+        self.max_connections = int(get("safety", "max_connections", "48"))
+        self.blocklist = path_of(get("safety", "blocklist", "blocklist.txt"))
+        # [log]
+        self.logfile = path_of(get("log", "logfile", "fakemodem.log"))
+        self.debug = flag("log", "debug", False)
+
+        self.gateway_ip_bytes = socket.inet_aton(self.gateway_ip)
+        self.client_ip_bytes = socket.inet_aton(self.client_ip)
+
+    def problems(self):
+        out = []
+        if self.require_login and (not self.password or self.password.lower() in
+                                   ("changeme", "password", "1234", "surfer")):
+            out.append("Pick a real password in fakemodem.ini ([login] password = ...). "
+                       "FakeModem won't start with an empty or default one.")
+        if not self.dns_servers:
+            out.append("[network] dns_servers is empty.")
+        return out

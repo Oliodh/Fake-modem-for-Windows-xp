@@ -1,0 +1,25 @@
+# FakeModem 56K
+
+A pretend dial-up modem for **Windows XP**. XP thinks it has a real
+"Standard 56000 bps Modem" on a COM port. You click **Dial**, hear the real
+dial-up screech, get `CONNECT 56000`, and surf the web at true 56k speed. In
+reality, FakeModem sends the traffic over your normal Ethernet cable.
+
+Everything runs on the XP computer itself.
+
+* Hayes AT command modem on a virtual COM cable (com0com)
+* PPP with PAP login, IPCP, and a built-in outbound-only NAT
+* Dial-up sound made from real V.90 signals (dial tone, DTMF, answer tone, V.8, training)
+* Throttled to 56000 bps down and 33600 bps up
+* **HTTPS helper:** old Internet Explorer gets modern https:// sites, with certificates checked
+* Safety: nothing can connect in, the home network and worm ports are blocked,
+  DNS goes through Quad9 plus a blocklist, there is a login lock-out, and an
+  optional XP lock-down
+
+**Start here: [READ ME FIRST.md](READ%20ME%20FIRST.md)**
+
+Quick version: on a modern PC, run `get_downloads.ps1` (it fetches Python 3.4.4
+and com0com into `downloads/`). Copy the folder to Windows XP, then run
+`INSTALL.bat`, then `Start FakeModem.bat`.
+
+Tests: `python tests/fake_xp_dialer.py` simulates XP dialling in (needs internet).

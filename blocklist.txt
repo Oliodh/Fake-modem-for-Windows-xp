@@ -1,0 +1,13 @@
+# FakeModem blocklist: websites Windows XP is never allowed to reach.
+# One name per line. Blocking a name also blocks everything under it
+# (blocking example.com also blocks www.example.com).
+# Hosts-file lines like "0.0.0.0 example.com" work too, so you can paste
+# a downloaded hosts blocklist below.
+#
+# The safe DNS (Quad9) already blocks known malware/phishing sites.
+
+# Stops an old trick where a "wpad" machine on a network hijacks the browser.
+wpad
+wpad.localdomain
+
+# Add your own below:
