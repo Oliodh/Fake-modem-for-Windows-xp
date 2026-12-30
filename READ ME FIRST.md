@@ -102,7 +102,7 @@ trusts. You need **one** of these first:
 | Cable | Notes |
 |---|---|
 | **Two USB-to-serial adapters + a null-modem cable** | The sure way. Plug both adapters into the same PC and join them with the null-modem cable. Their drivers are signed, and Windows sees two real COM ports. |
-| **com0com 3.0.0.0 "signed"** (x64) | Free. Install it, then look in Device Manager. If the ports have a yellow mark with **Code 52**, Windows refuses the driver: uninstall it and use the adapters. |
+| **com0com 3.0.0.0 "signed"** (x64) | Free, but **tested on Windows 11 (December 2026): refused with Code 52**, because its 2016 signature isn't trusted any more. It may still work on older Windows 10. If Device Manager shows a yellow mark with Code 52, uninstall it and use the adapters. |
 | **A paid virtual serial port program** | Any program that makes a "pair" of COM ports with a signed driver works. |
 
 **Never turn off Secure Boot or driver signature checks to make a cable
