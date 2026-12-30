@@ -368,7 +368,7 @@ def run_call(port, fast):
         body2, dt2 = via_proxy("GET http://self-signed.badssl.com/ HTTP/1.1\r\n"
                                "Host: self-signed.badssl.com\r\n\r\n", 40033)
         check(body is not None and b"Unsafe website" in body and body2 is not None and
-              b"Unsafe website" in body2, "https helper: bad certificates are refused")
+              b"Unsafe website" in body2, "https helper: bad certificates are refused (%r %r)" % ((body or dt)[:200], (body2 or dt2)[:200]))
         body, dt = via_proxy("GET http://neverssl.com/ HTTP/1.1\r\nHost: neverssl.com\r\nUser-Agent: Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)\r\n\r\n", 40034)
         check(body is not None and b"NeverSSL" in body, "https helper: http-only site still works (%s)" % (body[:300] if body is not None else dt))
 

@@ -86,6 +86,11 @@ def main(argv=None):
             log.error(b)
         return 2
 
+    if cfg.https_helper:
+        from .webhelper import clock_problem
+        clock = clock_problem()
+        if clock:
+            log.warning("WARNING: %s", clock)
     fw = Firewall(cfg)
     blocklist = Blocklist.from_file(cfg.blocklist)
     log.info("Safety: inbound connections impossible | home network %s | TCP ports %s | "

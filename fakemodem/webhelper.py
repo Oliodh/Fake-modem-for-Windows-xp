@@ -48,6 +48,22 @@ KEEP = 11                                         # longest pattern - 1
 HOST_RE = re.compile(br"https:(?:\\?/){2}([A-Za-z0-9.-]{1,253})")
 COOKIE_SECURE = re.compile(r";\s*(secure|partitioned|samesite\s*=[^;]*)\s*(?=;|$)", re.I)
 MAX_HOSTS = 5000
+# The certificate list is from December 2026, so a clock before this date
+# is certainly wrong. A wrong clock makes EVERY certificate look expired or
+# "not valid yet", and every website then looks unsafe.
+EARLIEST_OK = 1796083200        # 2026-12-01 00:00 UTC
+LATEST_OK = 2208988800          # 2040-01-01 00:00 UTC
+
+
+def clock_problem():
+    """A message if this computer's clock is clearly wrong, else None."""
+    now = time.time()
+    if EARLIEST_OK <= now < LATEST_OK:
+        return None
+    return ("This computer's clock says %s. With a wrong date every website's "
+            "security certificate looks invalid. Double-click the clock (bottom right), "
+            "set the right date and time, then try again."
+            % time.strftime("%Y-%m-%d %H:%M", time.localtime(now)))
 
 
 class HelperError(Exception):
@@ -182,7 +198,11 @@ class HttpsHelper(object):
                            "The security certificate of %s is not valid for that name, "
                            "so FakeModem did not open it." % px.host)
         except ssl.SSLError as e:
-            if "CERTIFICATE_VERIFY_FAILED" in str(e):
+            clock = clock_problem()
+            if "CERTIFICATE_VERIFY_FAILED" in str(e) and clock:
+                conlog.info("UNSAFE web %s (certificate not trusted - WRONG CLOCK)", px.host)
+                ns.helper_fail(c, "Wrong date on this computer", clock)
+            elif "CERTIFICATE_VERIFY_FAILED" in str(e):
                 conlog.info("UNSAFE web %s (certificate not trusted)", px.host)
                 ns.helper_fail(c, "Unsafe website",
                                "The security certificate of %s could not be verified, "
