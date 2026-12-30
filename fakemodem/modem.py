@@ -37,6 +37,9 @@ class Modem(object):
         self.last_number = ""
         self.profile = cfg.speed_for("")
         self.last_line = ""
+        self.connected_at = None     # time.time() of CONNECT, for the window
+        self.muted = False           # "Sound" box in the window
+        self.ui_hangup = False       # "Hang up" button in the window
         self.reset()
 
     # ------------------------------------------------------------------
@@ -93,6 +96,16 @@ class Modem(object):
 
     def tick(self):
         now = time.time()
+        if self.ui_hangup:
+            self.ui_hangup = False
+            if self.state == DIALING:
+                log.info("Hung up from the FakeModem window")
+                self._stop_sound()
+                self.state = COMMAND
+                self._result("NO CARRIER")
+            elif self.session is not None:
+                log.info("Hung up from the FakeModem window")
+                self._hangup(report=True)
         # Watch the DTR wire (XP drops it to hang up).
         dtr = self.line.t.peer_dtr()
         if dtr is not None:
@@ -317,7 +330,7 @@ class Modem(object):
         duration = self.cfg.dial_seconds
         if self.profile[4] == "isdn":
             duration = min(duration, 2.0)
-        if self.sound is not None and self.speaker_mode != 0:
+        if self.sound is not None and self.speaker_mode != 0 and not self.muted:
             played = self.sound.play_call(digits, busy, self.volume, self.profile[4])
             if played:
                 duration = played
@@ -340,6 +353,7 @@ class Modem(object):
         self.plus_count = 0
         self.last_rx = time.time()
         self.line.t.set_carrier(True)
+        self.connected_at = time.time()
         name, down, up = self.profile[0], self.profile[1], self.profile[2]
         if self.cfg.down_bps or self.cfg.up_bps:        # 0/0 = --fast test mode
             self.line.set_rates(down, up)
@@ -354,6 +368,7 @@ class Modem(object):
     def _hangup(self, report):
         sess = self.session
         self.session = None
+        self.connected_at = None
         if sess is not None:
             try:
                 sess.close()

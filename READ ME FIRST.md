@@ -46,7 +46,7 @@ Then copy the **whole folder** to a USB stick.
 
 ## Step 2: surf!
 
-1. Double-click **`Start FakeModem.bat`** on the desktop. A black FakeModem
+1. Double-click **`Start FakeModem.bat`** on the desktop. The FakeModem
    window opens (**keep it open: that window is the modem**), and then the dial
    window.
 2. Type the user name **`surfer`** and your password, then click **Dial**.
@@ -58,7 +58,32 @@ browsers, set the proxy (HTTP) to **`172.31.233.1` port `8080`**, and turn the
 proxy on only while you're dialled in.
 
 * **Hang up:** right-click the two-computers icon by the clock and choose **Disconnect**.
-* **Unplug the modem:** close the black FakeModem window.
+* **Unplug the modem:** close the FakeModem window (or click **Quit**).
+
+### The FakeModem window
+
+The window looks like the front of an old external modem:
+
+| Light | Means |
+|---|---|
+| **MR** Modem ready | FakeModem is running |
+| **TR** Terminal ready | Windows has the modem port open |
+| **OH** Off hook | The modem is dialling or online |
+| **CD** Carrier detect | Connected |
+| **HS** High speed | Connected faster than 33.6k |
+| **RD / SD** | Blink when data is received / sent |
+| **AA** Auto answer | Always off (FakeModem never answers calls) |
+
+Under the lights you see the modem type, line speed, how long you have been
+online, the speed right now, a 60-second speed graph, and the log.
+
+* **Hang up** ends the call from FakeModem's side.
+* **Modem sound** turns the handshake sound on or off.
+* **Dial numbers...** lists the numbers that pick each modem.
+
+If the window can't open (Python without tkinter), the old black text window is
+used instead. You can also pick the text window yourself: run
+`Start FakeModem.bat text`.
 
 ---
 
@@ -217,10 +242,10 @@ training hiss. It stops at `CONNECT`, like a real modem.
 | **Error 633** / "modem in use" | Start FakeModem first, then dial. |
 | **Error 691** (access denied) | Wrong user name or password. Check `fakemodem.ini` → `[login]`. |
 | **Error 718 / 734 / 919** | Connection → *Properties → Security → Advanced → Settings* → tick **Unencrypted password (PAP)**. |
-| You dial but pages don't load | Check the browser proxy (`172.31.233.1` port `8080`) and look in the black window for `BLOCK` lines. |
+| You dial but pages don't load | Check the browser proxy (`172.31.233.1` port `8080`) and look in the FakeModem window's log for `BLOCK` lines. |
 | "Unsafe" warnings in IE | Type `http://` instead of `https://` (see the HTTPS helper section). |
 | No internet at all, even without FakeModem | "Whole PC on modem" mode is on: run `Whole PC on modem OFF.bat`. |
-| The black window closes right away | Open `fakemodem.log` in this folder and read the last lines. |
+| The FakeModem window doesn't appear, or closes right away | Open `fakemodem.log` in this folder and read the last lines. Or run `Start FakeModem.bat text` from a command prompt to see the error. |
 | COM8/COM9 already used | Edit `MODEMPORT`/`FAKEPORT` at the top of `INSTALL.bat` and `port` in `fakemodem.ini`, then run it again. |
 
 ### Virtual cable missing (only COM1 and COM2 in Device Manager)

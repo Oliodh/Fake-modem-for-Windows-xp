@@ -46,7 +46,17 @@ def main(argv=None):
     ap.add_argument("--fast", action="store_true", help="no 56k speed limit")
     ap.add_argument("--quiet", action="store_true", help="no modem sound")
     ap.add_argument("--debug", action="store_true")
+    ap.add_argument("--gui", action="store_true", help="show the FakeModem window")
     args = ap.parse_args(argv)
+
+    logbuf = None
+    if args.gui:
+        try:
+            from . import gui
+            logbuf = gui.LogBuffer()
+        except Exception as e:          # no tkinter: carry on in the black window
+            print("The FakeModem window could not open (%s); using text mode." % e)
+            args.gui = False
 
     cfg_path = args.config
     if cfg_path is None:
@@ -67,9 +77,12 @@ def main(argv=None):
     fmt = logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S")
     root = logging.getLogger()
     root.setLevel(level)
-    h = logging.StreamHandler(sys.stdout)
-    h.setFormatter(fmt)
-    root.addHandler(h)
+    if sys.stdout is not None:          # pythonw.exe has no console
+        h = logging.StreamHandler(sys.stdout)
+        h.setFormatter(fmt)
+        root.addHandler(h)
+    if logbuf is not None:
+        root.addHandler(logbuf)
     if cfg.logfile:
         try:
             fh = logging.FileHandler(cfg.logfile)
@@ -79,11 +92,14 @@ def main(argv=None):
             pass
     log = logging.getLogger("fakemodem")
 
-    print(BANNER % __version__)
+    if sys.stdout is not None:
+        print(BANNER % __version__)
     bad = cfg.problems()
     if bad:
         for b in bad:
             log.error(b)
+        if args.gui:
+            gui.show_error("FakeModem 56K", "\n\n".join(bad))
         return 2
 
     if cfg.https_helper:
@@ -99,7 +115,13 @@ def main(argv=None):
              "all" if cfg.allow_tcp_ports is None else ",".join(str(p) for p in sorted(cfg.allow_tcp_ports)),
              ", ".join(cfg.dns_servers), len(blocklist.names))
 
-    transport = build_transport(cfg.port)
+    try:
+        transport = build_transport(cfg.port)
+    except SystemExit as e:
+        if not args.gui:
+            raise
+        gui.show_error("FakeModem 56K", str(e))
+        return 1
     line = Line(transport, cfg.down_bps, cfg.up_bps)
     sound = SoundPlayer(cfg)
 
@@ -115,11 +137,19 @@ def main(argv=None):
     t = threading.Thread(target=modem.run, args=(stop,), name="modem")
     t.daemon = True
     t.start()
-    try:
-        while t.is_alive():
-            t.join(0.5)
-    except KeyboardInterrupt:
+    if args.gui:
+        win = gui.ModemWindow(modem, line, cfg, sound, logbuf, __version__, stop)
+        try:
+            win.run()
+        except KeyboardInterrupt:
+            pass
         log.info("Shutting down...")
+    else:
+        try:
+            while t.is_alive():
+                t.join(0.5)
+        except KeyboardInterrupt:
+            log.info("Shutting down...")
     stop.set()
     t.join(3)
     sound.stop()

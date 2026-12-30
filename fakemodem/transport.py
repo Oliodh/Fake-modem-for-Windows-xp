@@ -221,6 +221,11 @@ class Line(object):
         self.stopped = False
         self._up_tokens = 0.0
         self._up_last = time.time()
+        # Counters for the FakeModem window (bytes and when they last moved).
+        self.bytes_down = 0
+        self.bytes_up = 0
+        self.last_down = 0.0
+        self.last_up = 0.0
         self.thread = threading.Thread(target=self._writer, name="line-writer")
         self.thread.daemon = True
         self.thread.start()
@@ -235,6 +240,9 @@ class Line(object):
     # ---- computer -> modem --------------------------------------------
     def read(self, timeout):
         data = self.t.read(timeout)
+        if data:
+            self.bytes_up += len(data)
+            self.last_up = time.time()
         if data and self.up_rate > 0:
             # Pretend the bytes need time to arrive over the phone line.
             now = time.time()
@@ -307,6 +315,8 @@ class Line(object):
                 self.pending -= len(chunk)
             if chunk:
                 self.t.write(chunk)
+                self.bytes_down += len(chunk)
+                self.last_down = time.time()
             if self.down_rate > 0:
                 time.sleep(tick)
 
