@@ -16,6 +16,13 @@ network's 8000 samples/second:
 
 The modem goes quiet when it says CONNECT, like ATM1 on a real one.
 
+Other connection types sound like the real thing too:
+  V.32bis (14.4k)  plain 2100 Hz answer tone (no V.8 chirps), then the V.32
+                   AA tone (1800 Hz), AC (600 + 3000 Hz) and a short hiss
+  V.34 (28.8k/33.6k)  like V.90 but without step 8 (no digital learning)
+  V.92             "Quick Connect": shorter tones, no line-probe bong
+  ISDN             digital: just a relay click, no modem noise at all
+
 Want a different sound?  Set `sound_file = C:\\path\\to\\your.wav` in
 fakemodem.ini and that file is played instead.
 """
@@ -230,6 +237,90 @@ def build_answer_part():
     return p
 
 
+def ans_plain(seconds, amp=0.45):
+    """V.25 answer tone as old modems sent it: 2100 Hz, phase flips, no AM."""
+    n = _n(seconds)
+    w = TWO_PI * 2100.0 / RATE
+    rev = _n(0.45)
+    out = [0.0] * n
+    for k in range(n):
+        ph = math.pi if (k // rev) % 2 else 0.0
+        out[k] = math.sin(w * k + ph) * amp
+    return _fade(out, 0.01)
+
+
+def build_answer_v32bis():
+    """14.4k: no V.8; ANS, then V.32 AA / AC / CA and echo-canceller training."""
+    p = []
+    p += silence(0.25)
+    p += ans_plain(2.6)
+    p += silence(0.08)
+    p += tones([1800], 0.6, 0.4)                          # AA from the caller
+    p += tones([600, 3000], 0.35, 0.3)                    # AC from the answerer
+    p += tones([1800], 0.15, 0.4) + tones([600, 3000], 0.12, 0.3)   # CC / CA
+    p += silence(0.05)
+    p += shaped_noise(1.1, 0.5, 41, lo=0.25, hi=0.85)     # TRN: "shhhh"
+    p += tones([1800], 0.1, 0.35)
+    p += shaped_noise(0.9, 0.5, 42, lo=0.2, hi=0.8)
+    return p
+
+
+def _v8_and_probe(probe=True):
+    p = []
+    p += silence(0.25)
+    p += ansam(1.1)
+    p += mix(ansam(0.75), fsk(1180, 980, 300, 0.75, 0.35, 11))
+    p += mix(fsk(1650, 1850, 300, 0.6, 0.35, 12), fsk(1180, 980, 300, 0.6, 0.3, 13))
+    p += silence(0.08)
+    p += dpsk(1200, 600, 0.12, 0.4, 21)
+    p += dpsk(2400, 600, 0.12, 0.4, 22)
+    p += tones([1200], 0.18, 0.4) + tones([2400], 0.18, 0.4)
+    p += mix(tones([1200], 0.12, 0.3), tones([2400], 0.12, 0.3))
+    p += silence(0.04)
+    if probe:
+        p += line_probe(0.16, 0.8) + line_probe(0.55, 0.55, 4)
+        p += tones([2400], 0.12, 0.35) + silence(0.05)
+        p += dpsk(1200, 600, 0.1, 0.4, 23) + dpsk(2400, 600, 0.1, 0.4, 24)
+    return p
+
+
+def build_answer_v34():
+    """28.8k / 33.6k: V.8, line probe, then training (no V.90 DIL)."""
+    p = _v8_and_probe()
+    p += silence(0.06)
+    p += shaped_noise(1.2, 0.55, 51, lo=0.3, hi=0.9, wobble=5)
+    p += shaped_noise(1.5, 0.6, 52, lo=0.15, hi=0.7)
+    return p
+
+
+def build_answer_v92():
+    """V.92 Quick Connect: short ANSam, V.8, no line probe, short DIL/training."""
+    p = []
+    p += silence(0.2)
+    p += ansam(0.6)
+    p += mix(ansam(0.4), fsk(1180, 980, 300, 0.4, 0.35, 61))
+    p += mix(fsk(1650, 1850, 300, 0.4, 0.35, 62), fsk(1180, 980, 300, 0.4, 0.3, 63))
+    p += silence(0.06)
+    p += dpsk(1200, 600, 0.1, 0.4, 64) + dpsk(2400, 600, 0.1, 0.4, 65)
+    p += dil(0.6, seed=66)
+    p += silence(0.05)
+    p += shaped_noise(1.2, 0.55, 67, lo=0.2, hi=0.85, wobble=4)
+    return p
+
+
+def build_isdn():
+    """ISDN is digital: the terminal adapter's relay clicks, then silence."""
+    return silence(0.3) + click(0.5) + silence(0.6) + click(0.35) + silence(0.4)
+
+
+ANSWER_BUILDERS = [
+    ("v90", build_answer_part),
+    ("v34", build_answer_v34),
+    ("v32bis", build_answer_v32bis),
+    ("v92", build_answer_v92),
+]
+
+
 def build_dialing_part(digits):
     p = []
     p += click() + silence(0.08)
@@ -280,9 +371,10 @@ class SoundPlayer(object):
     def __init__(self, cfg):
         self.cfg = cfg
         self.proc = None
-        self._answer = None
+        self._answers = {}
         self._ring = None
         self._busy = None
+        self._built = threading.Event()
         self.tmp = os.path.join(tempfile.gettempdir(), "fakemodem_call.wav")
         # Pre-build the long, fixed part in the background (slow PCs!).
         t = threading.Thread(target=self._prebuild, name="sound-prebuild")
@@ -291,33 +383,45 @@ class SoundPlayer(object):
         self._ready = t
 
     def _prebuild(self):
-        self._answer = build_answer_part()
         self._ring = build_ringback()
         self._busy = build_busy()
+        for kind, build in ANSWER_BUILDERS:
+            self._answers[kind] = build()
+            if kind == "v90":
+                self._built.set()            # the normal call is ready first
+        self._built.set()
 
-    def play_call(self, digits, busy, level, kind="modem"):
+    def _answer_for(self, kind):
+        self._built.wait()
+        ans = self._answers.get(kind)
+        if ans is None:                      # still being built: make it now
+            ans = dict(ANSWER_BUILDERS).get(kind, build_answer_part)()
+        return ans
+
+    def play_call(self, digits, busy, level, kind="v90"):
         """Start the sound; returns its length in seconds (0 = no sound).
 
-        kind "isdn" plays only the dialling: ISDN was digital, no screech.
+        kind: v90 (56k), v92, v34 (28.8k/33.6k), v32bis (14.4k) or isdn.
         """
         if not self.cfg.sound or self.cfg.sound_volume <= 0:
             return 0
         try:
             custom = self.cfg.sound_file
-            if custom and not busy and kind != "isdn":
+            if custom and not busy and kind == "v90":
                 if not os.path.isfile(custom):
                     log.warning("sound_file %s not found; using the built-in sound", custom)
                 else:
                     self._play(custom)
                     return wav_seconds(custom)
-            self._ready.join()
-            samples = build_dialing_part(digits)
-            if busy:
-                samples += self._busy
-            elif kind == "isdn":
-                pass
+            if kind == "isdn" and not busy:
+                samples = build_isdn()
             else:
-                samples += self._ring + self._answer
+                self._built.wait()
+                samples = build_dialing_part(digits)
+                if busy:
+                    samples += self._busy
+                else:
+                    samples += self._ring + self._answer_for(kind)
             gain = (0.25, 0.5, 0.75, 1.0)[max(0, min(3, level))] * self.cfg.sound_volume / 100.0
             to_wav(samples, self.tmp, gain)
             self._play(self.tmp)

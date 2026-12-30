@@ -68,16 +68,19 @@ the **Dial** field (*Ring upp*) from `5551234` to one of these:
 
 | Dial | Connection | Speed (down / up) | Sound |
 |---|---|---|---|
-| `144` | 14.4k modem (V.32bis) | 14 400 / 14 400 bps | full screech |
-| `288` | 28.8k modem (V.34) | 28 800 / 28 800 bps | full screech |
-| `336` | 33.6k modem (V.34+) | 33 600 / 33 600 bps | full screech |
-| `5551234` or `56` | 56k modem (V.90) **(normal)** | 56 000 / 33 600 bps | full screech |
-| `92` | 56k modem (V.92, faster upload) | 56 000 / 48 000 bps | full screech |
-| `64` | ISDN, one channel | 64 000 / 64 000 bps | only dialling |
-| `128` | ISDN, two channels | 128 000 / 128 000 bps | only dialling |
+| `144` | 14.4k modem (V.32bis) | 14 400 / 14 400 bps | long beep, then a short "da-da-shhh" (no chirps) |
+| `288` | 28.8k modem (V.34) | 28 800 / 28 800 bps | chirps and the "bong", then hiss |
+| `336` | 33.6k modem (V.34+) | 33 600 / 33 600 bps | same as 28.8k (same standard) |
+| `5551234` or `56` | 56k modem (V.90) **(normal)** | 56 000 / 33 600 bps | the full classic screech |
+| `92` | 56k modem (V.92 Quick Connect) | 56 000 / 48 000 bps | shorter, no "bong" |
+| `64` | ISDN, one channel | 64 000 / 64 000 bps | just relay clicks |
+| `128` | ISDN, two channels | 128 000 / 128 000 bps | just relay clicks |
 
-ISDN was a digital phone line, so it never made the modem screech. Real ISDN
-connected silently in about a second, and FakeModem does the same.
+Each type plays the handshake its real standard used. ISDN was a digital
+phone line, so it never made modem noise: it clicked and was online in about
+a second. You can listen to them all in the `extras` folder
+(`preview_14k4_V32bis.wav`, `preview_28k8_V34.wav`, `dialup_preview.wav` = 56k,
+`preview_56k_V92_quick.wav`, `preview_ISDN.wav`).
 128k is the fastest option. Any other number uses the normal 56k modem.
 
 ---

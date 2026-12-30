@@ -32,14 +32,14 @@ def _list(text):
 # Dial one of these numbers to get that connection type. Any other number
 # gets the normal modem from [modem] speed_down / speed_up (56k).
 #   number: (name, down bps, up bps, CONNECT text, sound)
-#   sound "modem" = the full dial-up screech, "isdn" = only the dialling
-#   (real ISDN is digital and made no modem noise).
+#   sound = which handshake you hear (see sound.py); "isdn" = relay clicks
+#   only, because real ISDN was digital and made no modem noise.
 SPEEDS = {
-    "144": ("14.4k modem (V.32bis)", 14400, 14400, "CONNECT 14400", "modem"),
-    "288": ("28.8k modem (V.34)", 28800, 28800, "CONNECT 28800", "modem"),
-    "336": ("33.6k modem (V.34+)", 33600, 33600, "CONNECT 33600", "modem"),
-    "56": ("56k modem (V.90)", 56000, 33600, "CONNECT 56000", "modem"),
-    "92": ("56k modem (V.92, faster upload)", 56000, 48000, "CONNECT 56000", "modem"),
+    "144": ("14.4k modem (V.32bis)", 14400, 14400, "CONNECT 14400", "v32bis"),
+    "288": ("28.8k modem (V.34)", 28800, 28800, "CONNECT 28800", "v34"),
+    "336": ("33.6k modem (V.34+)", 33600, 33600, "CONNECT 33600", "v34"),
+    "56": ("56k modem (V.90)", 56000, 33600, "CONNECT 56000", "v90"),
+    "92": ("56k modem (V.92 Quick Connect)", 56000, 48000, "CONNECT 56000", "v92"),
     "64": ("ISDN 64k (one channel)", 64000, 64000, "CONNECT 64000", "isdn"),
     "128": ("ISDN 128k (two channels)", 128000, 128000, "CONNECT 128000", "isdn"),
 }
@@ -110,7 +110,7 @@ class Config(object):
         """(name, down, up, connect_text, sound) for a dialled number."""
         if number in SPEEDS:
             return SPEEDS[number]
-        return ("56k modem", self.down_bps, self.up_bps, self.connect_text, "modem")
+        return ("56k modem", self.down_bps, self.up_bps, self.connect_text, "v90")
 
     def problems(self):
         out = []
