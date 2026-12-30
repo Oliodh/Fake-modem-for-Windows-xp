@@ -1,9 +1,6 @@
 @echo off
 cd /d "%~dp0"
-set PY=C:\Python34\python.exe
-if not exist "%PY%" set PY=python
-set PYW=C:\Python34\pythonw.exe
-if not exist "%PYW%" set PYW=pythonw
+call "%~dp0setup\findpy.bat"
 rem FakeModem runs in its own window; close that window to "unplug" the modem.
 rem The FakeModem window needs tkinter (part of Python 3.4). Without it, or
 rem with "text" after the file name, the old black text window is used.

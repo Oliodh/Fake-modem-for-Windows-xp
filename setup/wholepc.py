@@ -88,9 +88,28 @@ def set_dns(guid, servers):
         print("  Could not change the DNS setting (%s). Run this as an Administrator." % e)
         return False
     # Tell Windows right away (the registry alone counts after a restart).
-    lst = ",".join('"%s"' % s for s in servers.replace(" ", ",").split(",") if s)
-    run('wmic nicconfig where "SettingID=\'%s\'" call SetDNSServerSearchOrder (%s)' % (guid, lst))
+    names = [s for s in servers.replace(" ", ",").split(",") if s]
+    if has_tool("wbem\\wmic.exe"):                        # Windows XP
+        lst = ",".join('"%s"' % s for s in names)
+        run('wmic nicconfig where "SettingID=\'%s\'" call SetDNSServerSearchOrder (%s)' % (guid, lst))
+    else:                                                  # Windows 10/11: no wmic
+        what = ("-ServerAddresses " + ",".join(names)) if names else "-ResetServerAddresses"
+        run('powershell -NoProfile -Command "Get-NetAdapter | Where-Object '
+            '{ $_.InterfaceGuid -eq \'%s\' } | Set-DnsClientServerAddress %s"' % (guid, what))
     return True
+
+
+def has_tool(name):
+    return os.path.isfile(os.path.join(os.environ.get("SystemRoot", r"C:\WINDOWS"),
+                                       "System32", name))
+
+
+def winhttp_proxy(on):
+    """The proxy for Windows' own background downloads (WinHTTP)."""
+    if has_tool("proxycfg.exe"):                           # Windows XP
+        run('proxycfg -p %s "<local>"' % PROXY if on else "proxycfg -d")
+    else:                                                  # Windows Vista and newer
+        run('netsh winhttp set proxy %s "<local>"' % PROXY if on else "netsh winhttp reset proxy")
 
 
 def ie_lan_proxy(blob):
@@ -134,7 +153,7 @@ def turn_on():
         json.dump(backup, f, indent=1)
     for guid in ifaces:
         set_dns(guid, MODEM_DNS)
-    run("proxycfg -p %s \"<local>\"" % PROXY)
+    winhttp_proxy(True)
     run("ipconfig /flushdns")
     print("  ON: the whole computer now goes online only through FakeModem.")
     print("  * Dial in with FakeModem first. Without it there is no internet.")
@@ -150,7 +169,7 @@ def turn_off():
             if MODEM_DNS in ns:
                 set_dns(guid, "")
         ie_lan_proxy(None)
-        run("proxycfg -d")
+        winhttp_proxy(False)
         run("ipconfig /flushdns")
         return 0
     with open(BACKUP) as f:
@@ -159,7 +178,7 @@ def turn_off():
         set_dns(guid, servers)
     ie = backup.get("ie")
     ie_lan_proxy(bytes.fromhex(ie) if ie else None)
-    run("proxycfg -d")
+    winhttp_proxy(False)
     run("ipconfig /flushdns")
     os.remove(BACKUP)
     print("  OFF: normal internet is back (straight through the network cable).")

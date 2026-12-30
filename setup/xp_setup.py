@@ -1,4 +1,5 @@
-"""Windows XP side of the FakeModem install (run by INSTALL.bat).
+"""Windows side of the FakeModem install (run by INSTALL.bat on XP and by
+"INSTALL on Windows 10 or 11.bat" on modern Windows).
 
   1. asks for the dial-up user name/password and saves them in fakemodem.ini
   2. creates the "FakeModem 56K" Dial-Up Networking connection
@@ -7,6 +8,7 @@
 
 Usage:  python setup\\xp_setup.py install COM8
         python setup\\xp_setup.py uninstall
+        python setup\\xp_setup.py setport COM9     (FakeModem's end of the cable)
 """
 
 import os
@@ -22,9 +24,16 @@ PROXY = "172.31.233.1:8080"
 PY = sys.executable
 
 
+def is_xp():
+    return sys.getwindowsversion()[0] < 6
+
+
 def pbk_path():
     allusers = os.environ.get("ALLUSERSPROFILE", r"C:\Documents and Settings\All Users")
-    d = os.path.join(allusers, "Application Data", "Microsoft", "Network", "Connections", "Pbk")
+    if is_xp():
+        d = os.path.join(allusers, "Application Data", "Microsoft", "Network", "Connections", "Pbk")
+    else:   # Vista ... Windows 11: C:\ProgramData\Microsoft\Network\Connections\Pbk
+        d = os.path.join(allusers, "Microsoft", "Network", "Connections", "Pbk")
     if not os.path.isdir(d):
         os.makedirs(d)
     return os.path.join(d, "rasphone.pbk")
@@ -228,10 +237,27 @@ def uninstall():
         os.remove(desk)
 
 
+def set_port(port):
+    """Write FakeModem's end of the cable into fakemodem.ini."""
+    port = port.strip().upper()
+    if not re.match(r"^COM[0-9]{1,3}$", port):
+        print("  '%s' is not a COM port name (like COM9)." % port)
+        return 1
+    with open(INI, "r") as f:
+        ini = f.read()
+    ini = re.sub(r"(?m)^port[ \t]*=.*$", "port = " + port, ini, count=1)
+    with open(INI, "w") as f:
+        f.write(ini)
+    print("  fakemodem.ini: FakeModem listens on %s." % port)
+    return 0
+
+
 def main():
     if len(sys.argv) >= 2 and sys.argv[1] == "uninstall":
         uninstall()
         return
+    if len(sys.argv) >= 3 and sys.argv[1] == "setport":
+        sys.exit(set_port(sys.argv[2]))
     port = sys.argv[2] if len(sys.argv) >= 3 else "COM8"
     user, pw = ask_login()
     make_connection(port)

@@ -87,6 +87,50 @@ used instead. You can also pick the text window yourself: run
 
 ---
 
+## Windows 10 and 11 (new, not tried on a real PC yet)
+
+FakeModem also runs on modern Windows. Windows 10 and 11 still have the
+"Standard 56000 bps Modem" driver and dial-up networking, so Windows really
+thinks it has a modem and dials it, with the sound and everything.
+
+**What's different:** Windows 10/11 has no virtual COM cable built in, and
+64-bit Windows only loads cable drivers that are signed in a way it still
+trusts. You need **one** of these first:
+
+| Cable | Notes |
+|---|---|
+| **Two USB-to-serial adapters + a null-modem cable** | The sure way. Plug both adapters into the same PC and join them with the null-modem cable. Their drivers are signed, and Windows sees two real COM ports. |
+| **com0com 3.0.0.0 "signed"** (x64) | Free. Install it, then look in Device Manager. If the ports have a yellow mark with **Code 52**, Windows refuses the driver: uninstall it and use the adapters. |
+| **A paid virtual serial port program** | Any program that makes a "pair" of COM ports with a signed driver works. |
+
+**Never turn off Secure Boot or driver signature checks to make a cable
+work.** Those protect the whole computer, and FakeModem isn't worth that.
+
+**Install:**
+
+1. Install **Python 3** from python.org (tick *Add python.exe to PATH*).
+2. Set up your cable (above).
+3. Right-click **`INSTALL on Windows 10 or 11.bat`** and choose *Run as
+   administrator*. It finds Python and com0com by itself. With another
+   cable, it lists your COM ports and asks which two are the cable.
+4. It opens *Add Hardware*: choose *Install the hardware that I manually
+   select*, then *Modems*, then *Don't detect my modem*, then
+   **Standard 56000 bps Modem** on the modem's port.
+5. Then it makes the **FakeModem 56K** dial-up connection and asks for a password.
+
+**Surf:** double-click `Start FakeModem.bat`, click **Connect**, and listen.
+Your normal internet keeps working beside it. To send a browser over the
+modem, set that browser's proxy to **`172.31.233.1` port `8080`** while you're
+dialled in (Firefox has its own proxy setting under *Settings, Network
+Settings*, so it's the easiest one). Modern browsers do https themselves, so
+the HTTPS helper isn't needed there. "Whole PC on the modem" also works on
+Windows 10/11, but it's less tested there than on XP.
+
+If Windows hangs up right after connecting, open the connection's
+*Properties, Security* tab and allow **Unencrypted password (PAP)**.
+
+---
+
 ## Faster (or slower) connections
 
 You pick the connection type with the **phone number** you dial. In the

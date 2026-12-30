@@ -1,8 +1,7 @@
 @echo off
 title FakeModem - whole PC on the modem: ON
 cd /d "%~dp0"
-set PY=C:\Python34\python.exe
-if not exist "%PY%" set PY=python
+call "%~dp0setup\findpy.bat"
 echo.
 echo  This makes EVERY program on this computer go online through
 echo  FakeModem: modem speed and FakeModem's safety rules for everything.
