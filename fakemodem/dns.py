@@ -67,6 +67,28 @@ def answers_a(msg):
     return out
 
 
+def rewrite_a(msg, mapper):
+    """Copy of a DNS answer with every IPv4 (A) record passed through
+    mapper(real_ip_string) -> new 4-byte address."""
+    out = bytearray(msg)
+    try:
+        qd, an = struct.unpack("!HH", msg[4:8])
+        off = 12
+        for _ in range(qd):
+            _, off = read_name(msg, off)
+            off += 4
+        for _ in range(an):
+            _, off = read_name(msg, off)
+            rtype, rclass, _, rdlen = struct.unpack("!HHIH", msg[off:off + 10])
+            off += 10
+            if rtype == 1 and rclass == 1 and rdlen == 4:
+                out[off:off + 4] = mapper(socket.inet_ntoa(bytes(msg[off:off + 4])))
+            off += rdlen
+    except (struct.error, TypeError, IndexError):
+        return bytes(msg)
+    return bytes(out)
+
+
 class Blocklist(object):
     def __init__(self, names):
         self.names = set(n.strip().lower().rstrip(".") for n in names if n.strip())

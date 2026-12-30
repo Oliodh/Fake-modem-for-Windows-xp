@@ -3,3 +3,4 @@ downloads/
 __pycache__/
 *.pyc
 *.log
+wholepc_backup.txt

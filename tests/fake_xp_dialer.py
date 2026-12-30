@@ -372,6 +372,24 @@ def run_call(port, fast, number="5551234", connect="CONNECT 56000", rate=(3500, 
         body, dt = via_proxy("GET http://neverssl.com/ HTTP/1.1\r\nHost: neverssl.com\r\nUser-Agent: Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)\r\n\r\n", 40034)
         check(body is not None and b"NeverSSL" in body, "https helper: http-only site still works (%s)" % (body[:300] if body is not None else dt))
 
+    # ---- "whole PC" mode: DNS answers stand-in 172.31.x addresses
+    xp.send(0x21, udp(GW, 1060, 53, dns_query("example.com", 0x5555)))
+    _, p = xp.recv(lambda pr, p: is_ip(pr, p) and p[9] == 17 and parse_ip(p)[2][:2] == b"\x00\x35", 8)
+    fake = p is not None and netstack.dns.answers_a(parse_ip(p)[2][8:])
+    check(bool(fake) and all(a.startswith("172.31.") for a in fake),
+          "DNS answers stand-in modem-line addresses (%s)" % fake)
+    stand_in = netstack.FAKE_IPS.fake_for("127.0.0.1")       # = our local test server
+    body, dt = tcp_fetch(xp, stand_in, HTTP_PORT, "/small", 40040)
+    check(body == SMALL, "download through a stand-in address goes over the modem")
+    # XP asking the modem's DNS from its Ethernet address (LAN adapter DNS)
+    lan = b"\xc0\xa8\x01\x32"
+    xp.send(0x21, ip(17, GW, udp(GW, 1061, 53, dns_query("example.com", 0x6666))[20:], src=lan))
+    _, p = xp.recv(lambda pr, p: is_ip(pr, p) and p[9] == 17 and p[16:20] == lan, 8)
+    check(p is not None, "DNS question from the Ethernet address is answered")
+    unknown = socket.inet_aton("172.31.150.150")
+    body, why = tcp_fetch(xp, unknown, 80, "/", 40041)
+    check(why == "RST", "unknown stand-in address is refused")
+
     # ---- safety blocks
     body, why = tcp_fetch(xp, b"\xc0\xa8\x01\x01", 80, "/", 40010)
     check(why == "RST", "home router 192.168.1.1 is blocked")

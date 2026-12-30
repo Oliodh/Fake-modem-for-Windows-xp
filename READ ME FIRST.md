@@ -87,6 +87,37 @@ a second. You can listen to them all in the `extras` folder
 
 ---
 
+## Whole PC on the modem
+
+Normally only Internet Explorer uses FakeModem. Other programs (another
+browser, Windows Update, games and so on) go straight out through the network
+cable at full speed. To make the **whole computer** go online only through
+the modem:
+
+1. Double-click **`Whole PC on modem ON.bat`** (as an Administrator).
+2. From now on, **dial in with FakeModem first**. Without it there is **no
+   internet at all**, like a real 1999 PC.
+3. Every program gets modem speed and FakeModem's safety rules.
+
+To go back to normal internet, double-click **`Whole PC on modem OFF.bat`**.
+It puts your old settings back (they're saved in `wholepc_backup.txt`).
+
+How it works: the network cable's DNS server is set to the modem
+(`172.31.233.1`). FakeModem answers name lookups with stand-in addresses
+(`172.31.x.x`) that only exist on the dial-up line, so Windows has to send
+the traffic through the modem. FakeModem itself still reaches the internet
+over the cable.
+
+Good to know:
+* The safety rules now cover every program, so only web ports are allowed
+  (80, 443, 8080, 8443). Games or chat programs that use other ports are
+  blocked. To allow them: `fakemodem.ini` → `[safety]` → `allow_tcp_ports = all`.
+* Programs that connect to a raw IP address (no name) can still go around
+  the modem. That's rare.
+* If a site doesn't open right after dialling in, wait a moment and try again.
+
+---
+
 ## The HTTPS helper (modern websites)
 
 Internet Explorer on XP is too old for today's secure **https://** websites.
@@ -176,6 +207,7 @@ training hiss. It stops at `CONNECT`, like a real modem.
 | **Error 718 / 734 / 919** | Connection → *Properties → Security → Advanced → Settings* → tick **Unencrypted password (PAP)**. |
 | You dial but pages don't load | Check the browser proxy (`172.31.233.1` port `8080`) and look in the black window for `BLOCK` lines. |
 | "Unsafe" warnings in IE | Type `http://` instead of `https://` (see the HTTPS helper section). |
+| No internet at all, even without FakeModem | "Whole PC on modem" mode is on: run `Whole PC on modem OFF.bat`. |
 | The black window closes right away | Open `fakemodem.log` in this folder and read the last lines. |
 | COM8/COM9 already used | Edit `MODEMPORT`/`FAKEPORT` at the top of `INSTALL.bat` and `port` in `fakemodem.ini`, then run it again. |
 

@@ -92,6 +92,7 @@ class Config(object):
         self.idle_minutes = int(get("network", "idle_minutes", "0"))
         self.proxy_port = int(get("network", "proxy_port", "8080"))
         self.https_helper = flag("network", "https_helper", True)
+        self.fake_ip_dns = flag("network", "fake_ip_dns", True)
         # [safety]
         self.block_private = flag("safety", "block_private", True)
         self.allow_lan_hosts = _list(get("safety", "allow_lan_hosts", ""))

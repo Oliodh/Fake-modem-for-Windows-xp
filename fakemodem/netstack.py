@@ -26,6 +26,7 @@ import threading
 import time
 
 from . import dns
+from .firewall import is_private
 from . import webhelper
 
 log = logging.getLogger("fakemodem.net")
@@ -36,6 +37,11 @@ MOD = 1 << 32
 RCV_WINDOW = 32768
 SENDBUF_MAX = 65536
 BACKLOG_LIMIT = 1600         # bytes queued on the "phone line" before we pause
+
+
+def dst_is_gw_dns(pkt, ihl, gw):
+    return (bytes(pkt[16:20]) == gw and len(pkt) >= ihl + 4
+            and struct.unpack("!H", pkt[ihl + 2:ihl + 4])[0] == 53)
 
 
 def seq_lt(a, b):
@@ -102,6 +108,53 @@ class TcpConn(object):
         if self.proxy is not None:
             return self.proxy.stage == "CONNECT"
         return self.state == "CONNECTING"
+
+
+class FakeIPs(object):
+    """Stand-in addresses that only exist on the modem line.
+
+    FakeModem's DNS answers with these instead of the real addresses.
+    Windows sends traffic for 172.31.x.x over the dial-up link (that is the
+    modem's own network), so EVERY program, not just the browser, has to
+    go through FakeModem: modem speed, firewall rules and all. FakeModem
+    itself talks to the real addresses over the Ethernet cable.
+    """
+    FIRST = (172 << 24) | (31 << 16) | 1          # 172.31.0.1
+    LAST = (172 << 24) | (31 << 16) | (199 << 8) | 254   # 172.31.199.254
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.to_fake = {}
+        self.to_real = {}
+        self.next = self.FIRST
+
+    def is_fake(self, ip):
+        n = struct.unpack("!I", socket.inet_aton(ip))[0]
+        return self.FIRST <= n <= self.LAST
+
+    def fake_for(self, real):
+        with self.lock:
+            f = self.to_fake.get(real)
+            if f is None:
+                while True:
+                    n = self.next
+                    self.next = self.FIRST if n >= self.LAST else n + 1
+                    if n & 0xFF not in (0, 255):
+                        break
+                f = socket.inet_ntoa(struct.pack("!I", n))
+                old = self.to_real.pop(f, None)       # pool wrapped round
+                if old is not None:
+                    self.to_fake.pop(old, None)
+                self.to_fake[real] = f
+                self.to_real[f] = real
+            return socket.inet_aton(f)
+
+    def real_for(self, fake):
+        with self.lock:
+            return self.to_real.get(fake)
+
+
+FAKE_IPS = FakeIPs()          # shared by all calls, so XP's DNS cache stays valid
 
 
 class ProxyState(object):
@@ -180,11 +233,12 @@ class NetStack(object):
         hdr = hdr[:16] + struct.pack("!H", cs) + hdr[18:]
         self._send_ip(6, dst, self.client, hdr)
 
-    def _send_udp(self, src_ip_b, sport, dport, data):
+    def _send_udp(self, src_ip_b, sport, dport, data, to=None):
+        to = to or self.client
         seg = struct.pack("!HHHH", sport, dport, 8 + len(data), 0) + bytes(data)
-        cs = l4_checksum(17, src_ip_b, self.client, seg) or 0xFFFF
+        cs = l4_checksum(17, src_ip_b, to, seg) or 0xFFFF
         seg = seg[:6] + struct.pack("!H", cs) + seg[8:]
-        self._send_ip(17, src_ip_b, self.client, seg)
+        self._send_ip(17, src_ip_b, to, seg)
 
     # ================================================================ input
     def from_client(self, pkt):
@@ -205,12 +259,19 @@ class NetStack(object):
         proto = pkt[9]
         src, dst = bytes(pkt[12:16]), bytes(pkt[16:20])
         if src != self.client:
-            log.warning("SECURITY: dropped spoofed packet from %s", socket.inet_ntoa(src))
-            return
+            # One exception: XP may ask the modem's DNS from its Ethernet
+            # address (in "whole PC" mode). Only DNS, only to the gateway.
+            ihl0 = (pkt[0] & 0x0F) * 4
+            if not (pkt[9] == 17 and dst_is_gw_dns(pkt, ihl0, self.gw)
+                    and is_private(socket.inet_ntoa(src))):
+                log.warning("SECURITY: dropped spoofed packet from %s", socket.inet_ntoa(src))
+                return
         if frag & 0x3FFF:
             return                                  # fragments: not supported
         body = bytes(pkt[ihl:total])
-        if proto == 6:
+        if src != self.client:
+            self._udp_in(dst, body, peer=src)
+        elif proto == 6:
             self._tcp_in(dst, body)
         elif proto == 17:
             self._udp_in(dst, body)
@@ -226,18 +287,23 @@ class NetStack(object):
             self._send_ip(1, self.gw, self.client, reply)
 
     # ---- UDP / DNS -------------------------------------------------------
-    def _udp_in(self, dst, body):
+    def _udp_in(self, dst, body, peer=None):
         if len(body) < 8:
             return
         sport, dport, ln = struct.unpack("!HHH", body[:6])
         data = body[8:ln]
         dst_s = socket.inet_ntoa(dst)
         if dport == 53:
-            self._dns_query(sport, dst, data)
+            self._dns_query(sport, dst, data, peer)
             return
-        if dst == self.gw:
+        if dst == self.gw or peer is not None:
             return
-        ok, why = self.fw.check_udp(dst_s, dport)
+        real = dst_s
+        if FAKE_IPS.is_fake(dst_s):
+            real = FAKE_IPS.real_for(dst_s)
+            if real is None:
+                return
+        ok, why = self.fw.check_udp(real, dport)
         if not ok:
             conlog.info("BLOCK udp %s:%d (%s)", dst_s, dport, why)
             return
@@ -250,27 +316,27 @@ class NetStack(object):
             s.setblocking(False)
             ent = [s, time.time()]
             self.udp[key] = ent
-            conlog.info("ALLOW udp %s:%d", self._label(dst_s), dport)
+            conlog.info("ALLOW udp %s:%d", self._label(real), dport)
         ent[1] = time.time()
         try:
-            ent[0].sendto(data, (dst_s, dport))
+            ent[0].sendto(data, (real, dport))
         except socket.error:
             pass
 
-    def _dns_query(self, sport, orig_dst, data):
+    def _dns_query(self, sport, orig_dst, data, peer=None):
         q = dns.question(data)
         if q is None:
             return
         name, qtype, qend = q
         if self.blocklist.blocked(name):
             conlog.info("BLOCK dns %s (in blocklist)", name)
-            self._send_udp(orig_dst, 53, sport, dns.refuse(data, qend))
+            self._send_udp(orig_dst, 53, sport, dns.refuse(data, qend), peer)
             return
         if len(self.dnsq) > 64:
             return
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setblocking(False)
-        self.dnsq[s] = [sport, orig_dst, data, time.time(), 0, None]
+        self.dnsq[s] = [sport, orig_dst, data, time.time(), 0, None, peer]
         self._dns_send(s)
 
     def _resolve(self, name, callback):
@@ -278,7 +344,7 @@ class NetStack(object):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setblocking(False)
         query = dns.build_query(name, struct.unpack("!H", os.urandom(2))[0])
-        self.dnsq[s] = [0, None, query, time.time(), 0, callback]
+        self.dnsq[s] = [0, None, query, time.time(), 0, callback, None]
         self._dns_send(s)
 
     def _dns_send(self, s):
@@ -313,9 +379,13 @@ class NetStack(object):
         if ent[5]:
             ent[5](ips)
         else:
-            self._send_udp(ent[1], 53, ent[0], data)
+            if self.cfg.fake_ip_dns:
+                data = dns.rewrite_a(data, FAKE_IPS.fake_for)
+            self._send_udp(ent[1], 53, ent[0], data, ent[6])
 
     def _label(self, ip):
+        if FAKE_IPS.is_fake(ip):
+            ip = FAKE_IPS.real_for(ip) or ip
         n = self.names.get(ip)
         return "%s (%s)" % (n, ip) if n else ip
 
@@ -393,11 +463,17 @@ class NetStack(object):
             self.tcp[key] = c
             self._connected(c)
             return
-        ok, why = self.fw.check_tcp(dst_s, dport)
+        real = dst_s
+        if FAKE_IPS.is_fake(dst_s):
+            real = FAKE_IPS.real_for(dst_s)
+            if real is None:                  # unknown stand-in address
+                self._rst_reply(sport, dst, dport, seq, 0, False, 1)
+                return
+        ok, why = self.fw.check_tcp(real, dport)
         if ok and len(self.tcp) >= self.cfg.max_connections:
             ok, why = False, "too many connections (max_connections)"
         if not ok:
-            conlog.info("BLOCK tcp %s:%d (%s)", self._label(dst_s), dport, why)
+            conlog.info("BLOCK tcp %s:%d (%s)", self._label(real), dport, why)
             self._rst_reply(sport, dst, dport, seq, 0, False, 1)
             return
         mss = self._mss(opts)
@@ -407,12 +483,12 @@ class NetStack(object):
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         except socket.error:
             pass
-        err = s.connect_ex((dst_s, dport))
+        err = s.connect_ex((real, dport))
         iss = struct.unpack("!I", os.urandom(4))[0]
         c = TcpConn(key, s, iss, (seq + 1) % MOD, mss)
         c.peer_wnd = wnd
         self.tcp[key] = c
-        conlog.info("ALLOW tcp %s:%d", self._label(dst_s), dport)
+        conlog.info("ALLOW tcp %s:%d", self._label(real), dport)
         if err not in (0, errno.EINPROGRESS, errno.EWOULDBLOCK, 10035, 10036):
             self._connect_failed(c)
 
@@ -708,7 +784,8 @@ class NetStack(object):
                     except socket.error:
                         break
                     ent[1] = time.time()
-                    self._send_udp(socket.inet_aton(addr[0]), addr[1], key[0], data)
+                    # reply "from" the address XP sent to (may be a fake one)
+                    self._send_udp(socket.inet_aton(key[1]), key[2], key[0], data)
                     break
         # client half-closed and nothing left to write: shut our side
         for c in list(self.tcp.values()):
