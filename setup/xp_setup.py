@@ -256,6 +256,11 @@ def desktop_shortcuts():
     with open(start, "w") as f:
         f.write('@echo off\ncd /d "%s"\ncall "Start FakeModem.bat"\n' % HERE)
     print("  Desktop: 'Start FakeModem.bat'")
+    if not is_xp():
+        surf = os.path.join(desk, "Surf over the modem.bat")
+        with open(surf, "w") as f:
+            f.write('@echo off\ncall "%s"\n' % os.path.join(HERE, "Surf over the modem (Chrome or Edge).bat"))
+        print("  Desktop: 'Surf over the modem.bat' (Chrome/Edge window that uses the modem)")
 
 
 def uninstall():
@@ -270,6 +275,9 @@ def uninstall():
     desk = os.path.join(os.environ.get("USERPROFILE", "C:\\"), "Desktop", "Start FakeModem.bat")
     if os.path.isfile(desk):
         os.remove(desk)
+    surf = os.path.join(os.environ.get("USERPROFILE", "C:\\"), "Desktop", "Surf over the modem.bat")
+    if os.path.isfile(surf):
+        os.remove(surf)
 
 
 def set_port(port):

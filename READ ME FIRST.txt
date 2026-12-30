@@ -128,10 +128,12 @@ touching Secure Boot.
 5. Then it makes the **FakeModem 56K** dial-up connection and asks for a password.
 
 **Surf:** double-click `Start FakeModem.bat`, click **Connect**, and listen.
-Your normal internet keeps working beside it. To send a browser over the
-modem, set that browser's proxy to **`172.31.233.1` port `8080`** while you're
-dialled in (Firefox has its own proxy setting under *Settings, Network
-Settings*, so it's the easiest one). Modern browsers do https themselves, so
+Then double-click **`Surf over the modem (Chrome or Edge).bat`** (also on the
+desktop). It opens a separate Chrome or Edge window that goes online **only**
+through FakeModem, at real modem speed. Your normal browser windows keep
+using your normal fast internet. That's why plain Chrome still feels fast.
+For Firefox or another browser, set its proxy to **`172.31.233.1` port
+`8080`** while you're dialled in. Modern browsers do https themselves, so
 the HTTPS helper isn't needed there. "Whole PC on the modem" also works on
 Windows 10/11, but it's less tested there than on XP.
 
