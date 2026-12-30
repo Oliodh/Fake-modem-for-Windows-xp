@@ -23,6 +23,7 @@ Other connection types sound like the real thing too:
   V.92             "Quick Connect": shorter tones, no line-probe bong
   ISDN             digital: just a relay click, no modem noise at all
   FM-72            FakeModem's own made-up modem (see build_answer_fm72)
+  FM-512           its big made-up brother (see build_answer_fm512)
 
 Want a different sound?  Set `sound_file = C:\\path\\to\\your.wav` in
 fakemodem.ini and that file is played instead.
@@ -373,12 +374,47 @@ def build_answer_fm72():
     return p
 
 
+def build_answer_fm512():
+    """FM-512: FakeModem's made-up 512k "turbo" analog modem. Not real!
+
+      1. "ANSfm2"  two shimmering answer tones (1950 + 2450 Hz), a chord
+      2. "Hello"   two glides at once, up and down, crossing in the middle
+      3. "Trio"    a fast three-note duet (900/1400/2000 Hz), twice as quick
+      4. "Bells"   two bell chords: low (400..2800) then high (600..3600)
+      5. "Turbo"   chugging that speeds up, then a rising "whoosh"
+      6. "Hiss"    bright, dense hiss: lots of data being packed in
+    """
+    p = []
+    p += silence(0.25)
+    n = _n(0.9)
+    w1, w2 = TWO_PI * 1950.0 / RATE, TWO_PI * 2450.0 / RATE
+    p += _fade([(math.sin(w1 * k) + math.sin(w2 * k)) * 0.22 *
+                (0.8 + 0.2 * math.sin(TWO_PI * 6.0 * k / RATE)) for k in range(n)], 0.01)
+    p += silence(0.05)
+    p += mix(sweep(400, 3400, 0.6, 0.25), sweep(3400, 400, 0.6, 0.25))
+    p += silence(0.05)
+    notes = (900, 1400, 2000)
+    for i in range(18):
+        p += tones([notes[i % 3]], 0.04, 0.3) + silence(0.012)
+    p += silence(0.05)
+    p += bell([400 * i for i in range(1, 8)], 0.55, 0.65)
+    p += bell([600 * i for i in range(1, 7)], 0.7, 0.6, decay=4.0)
+    gap = 0.06
+    for i in range(12):
+        p += shaped_noise(0.06, 0.5, 900 + i, lo=0.35, hi=0.95) + silence(gap)
+        gap = max(0.012, gap * 0.8)
+    p += mix(shaped_noise(0.7, 0.45, 950, lo=0.3, hi=0.95), sweep(300, 3500, 0.7, 0.12))
+    p += shaped_noise(1.6, 0.55, 951, lo=0.4, hi=0.97, wobble=2.5)
+    return p
+
+
 ANSWER_BUILDERS = [
     ("v90", build_answer_part),
     ("v34", build_answer_v34),
     ("v32bis", build_answer_v32bis),
     ("v92", build_answer_v92),
     ("fm72", build_answer_fm72),
+    ("fm512", build_answer_fm512),
 ]
 
 

@@ -41,6 +41,7 @@ SPEEDS = {
     "56": ("56k modem (V.90)", 56000, 33600, "CONNECT 56000", "v90"),
     "92": ("56k modem (V.92 Quick Connect)", 56000, 48000, "CONNECT 56000", "v92"),
     "72": ("FM-72 (FakeModem's own modem)", 72000, 40000, "CONNECT 72000", "fm72"),
+    "512": ("FM-512 (FakeModem's own turbo modem)", 512000, 128000, "CONNECT 512000", "fm512"),
     "64": ("ISDN 64k (one channel)", 64000, 64000, "CONNECT 64000", "isdn"),
     "128": ("ISDN 128k (two channels)", 128000, 128000, "CONNECT 128000", "isdn"),
 }

@@ -543,6 +543,11 @@ class NetStack(object):
         c.rto = 3.0
         c.rto_at = 0.0 if c.snd_una == c.snd_nxt else self._rto_deadline(c)
 
+    def _backlog_limit(self):
+        """Bytes allowed to wait on the line: ~0.1 s worth, at least 1600."""
+        rate = self.rate_fn() if self.rate_fn else self.down_rate
+        return max(BACKLOG_LIMIT, int(rate * 0.1)) if rate else BACKLOG_LIMIT
+
     def _rto_deadline(self, c):
         wait = c.rto
         rate = self.rate_fn() if self.rate_fn else self.down_rate
@@ -568,7 +573,7 @@ class NetStack(object):
         if not conns:
             return
         progress = True
-        while progress and self.sess.backlog() < BACKLOG_LIMIT:
+        while progress and self.sess.backlog() < self._backlog_limit():
             progress = False
             self.rr += 1
             for i in range(len(conns)):
@@ -598,7 +603,7 @@ class NetStack(object):
                     if not c.rto_at:
                         c.rto_at = self._rto_deadline(c)
                     progress = True
-                if self.sess.backlog() >= BACKLOG_LIMIT:
+                if self.sess.backlog() >= self._backlog_limit():
                     break
 
     def _timers(self, now):
@@ -612,7 +617,7 @@ class NetStack(object):
             elif c.proxy is not None and c.proxy.stage == "HDR" and now - c.created > 60:
                 self._kill(c)
                 continue
-            if c.rto_at and now >= c.rto_at and self.sess.backlog() < BACKLOG_LIMIT:
+            if c.rto_at and now >= c.rto_at and self.sess.backlog() < self._backlog_limit():
                 c.retries += 1
                 if c.retries > 8:
                     conlog.info("DROP tcp %s:%d (XP stopped answering)",
