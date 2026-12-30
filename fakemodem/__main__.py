@@ -105,7 +105,8 @@ def main(argv=None):
 
     def session_factory(send, hangup, backlog):
         return PPPSession(cfg, send, hangup, backlog,
-                          lambda sess: NetStack(cfg, sess, fw, blocklist))
+                          lambda sess: NetStack(cfg, sess, fw, blocklist,
+                                                lambda: line.down_rate))
 
     modem = Modem(line, cfg, session_factory, sound)
     stop = threading.Event()

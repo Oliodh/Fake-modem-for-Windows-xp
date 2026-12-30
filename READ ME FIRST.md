@@ -62,6 +62,28 @@ proxy on only while you're dialled in.
 
 ---
 
+## Faster (or slower) connections
+
+You pick the connection type with the **phone number** you dial. In the
+**Connect FakeModem 56K** window (*Anslut* in Swedish), change the number in
+the **Dial** field (*Ring upp*) from `5551234` to one of these:
+
+| Dial | Connection | Speed (down / up) | Sound |
+|---|---|---|---|
+| `144` | 14.4k modem (V.32bis) | 14 400 / 14 400 bps | full screech |
+| `288` | 28.8k modem (V.34) | 28 800 / 28 800 bps | full screech |
+| `336` | 33.6k modem (V.34+) | 33 600 / 33 600 bps | full screech |
+| `5551234` or `56` | 56k modem (V.90) **(normal)** | 56 000 / 33 600 bps | full screech |
+| `92` | 56k modem (V.92, faster upload) | 56 000 / 48 000 bps | full screech |
+| `64` | ISDN, one channel | 64 000 / 64 000 bps | only dialling |
+| `128` | ISDN, two channels | 128 000 / 128 000 bps | only dialling |
+
+ISDN was a digital phone line, so it never made the modem screech. Real ISDN
+connected silently in about a second, and FakeModem does the same.
+128k is the fastest option. Any other number uses the normal 56k modem.
+
+---
+
 ## The HTTPS helper (modern websites)
 
 Internet Explorer on XP is too old for today's secure **https://** websites.

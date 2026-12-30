@@ -295,13 +295,16 @@ class SoundPlayer(object):
         self._ring = build_ringback()
         self._busy = build_busy()
 
-    def play_call(self, digits, busy, level):
-        """Start the sound; returns its length in seconds (0 = no sound)."""
+    def play_call(self, digits, busy, level, kind="modem"):
+        """Start the sound; returns its length in seconds (0 = no sound).
+
+        kind "isdn" plays only the dialling: ISDN was digital, no screech.
+        """
         if not self.cfg.sound or self.cfg.sound_volume <= 0:
             return 0
         try:
             custom = self.cfg.sound_file
-            if custom and not busy:
+            if custom and not busy and kind != "isdn":
                 if not os.path.isfile(custom):
                     log.warning("sound_file %s not found; using the built-in sound", custom)
                 else:
@@ -311,6 +314,8 @@ class SoundPlayer(object):
             samples = build_dialing_part(digits)
             if busy:
                 samples += self._busy
+            elif kind == "isdn":
+                pass
             else:
                 samples += self._ring + self._answer
             gain = (0.25, 0.5, 0.75, 1.0)[max(0, min(3, level))] * self.cfg.sound_volume / 100.0

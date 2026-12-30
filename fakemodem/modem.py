@@ -12,6 +12,8 @@ until XP hangs up (drops DTR, sends +++ATH, or ends the PPP session).
 import logging
 import time
 
+from .config import SPEEDS
+
 log = logging.getLogger("fakemodem.modem")
 
 COMMAND, DIALING, ONLINE, ONLINE_CMD = "COMMAND", "DIALING", "ONLINE", "ONLINE_CMD"
@@ -33,6 +35,7 @@ class Modem(object):
         self.sound = sound
         self.session = None
         self.last_number = ""
+        self.profile = cfg.speed_for("")
         self.last_line = ""
         self.reset()
 
@@ -305,12 +308,17 @@ class Modem(object):
             digits = self.last_number or "5551234"
         self.last_number = digits
         allowed = self.cfg.phone_numbers
-        busy = bool(allowed) and digits not in allowed
-        log.info("Dialling %s%s", digits, " (not in phonebook -> BUSY)" if busy else "")
+        self.profile = self.cfg.speed_for(digits)
+        preset = digits in SPEEDS
+        busy = bool(allowed) and digits not in allowed and not preset
+        log.info("Dialling %s%s", digits, " (not in phonebook -> BUSY)" if busy
+                 else " -> %s" % self.profile[0])
 
         duration = self.cfg.dial_seconds
+        if self.profile[4] == "isdn":
+            duration = min(duration, 2.0)
         if self.sound is not None and self.speaker_mode != 0:
-            played = self.sound.play_call(digits, busy, self.volume)
+            played = self.sound.play_call(digits, busy, self.volume, self.profile[4])
             if played:
                 duration = played
         self.dial_number = digits
@@ -332,8 +340,10 @@ class Modem(object):
         self.plus_count = 0
         self.last_rx = time.time()
         self.line.t.set_carrier(True)
-        log.info("CONNECT %d - you are online at %d bps",
-                 self.cfg.down_bps or 115200, self.cfg.down_bps or 115200)
+        name, down, up = self.profile[0], self.profile[1], self.profile[2]
+        if self.cfg.down_bps or self.cfg.up_bps:        # 0/0 = --fast test mode
+            self.line.set_rates(down, up)
+        log.info("CONNECT - %s: %d bps down, %d bps up", name, down, up)
         self._result("CONNECT")
 
     def _stop_sound(self):
@@ -371,7 +381,7 @@ class Modem(object):
         if self.verbose:
             text = name
             if name == "CONNECT" and self.xlevel > 0:
-                text = self.cfg.connect_text
+                text = self.profile[3]
             self.line.write((cr + lf + text + cr + lf).encode("latin-1"))
         else:
             self.line.write((str(RESULTS.get(name, 4)) + cr).encode("latin-1"))

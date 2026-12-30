@@ -127,7 +127,7 @@ ERROR_PAGE = (
 
 
 class NetStack(object):
-    def __init__(self, cfg, session, firewall, blocklist):
+    def __init__(self, cfg, session, firewall, blocklist, rate_fn=None):
         self.cfg = cfg
         self.sess = session
         self.fw = firewall
@@ -144,6 +144,7 @@ class NetStack(object):
         self.rr = 0
         self.running = True
         self.down_rate = (cfg.down_bps / 10.0) if cfg.down_bps else 0
+        self.rate_fn = rate_fn          # the current call's speed (bytes/s)
         self.helper = webhelper.get_helper() if cfg.https_helper else None
         self.thread = threading.Thread(target=self._loop, name="netstack")
         self.thread.daemon = True
@@ -468,8 +469,9 @@ class NetStack(object):
 
     def _rto_deadline(self, c):
         wait = c.rto
-        if self.down_rate:
-            wait += self.sess.backlog() / self.down_rate
+        rate = self.rate_fn() if self.rate_fn else self.down_rate
+        if rate:
+            wait += self.sess.backlog() / rate
         return time.time() + wait
 
     def _maybe_done(self, c):

@@ -225,6 +225,13 @@ class Line(object):
         self.thread.daemon = True
         self.thread.start()
 
+    def set_rates(self, down_bps, up_bps):
+        """Change the line speed (each call can be a different modem)."""
+        with self.cond:
+            self.down_rate = down_bps / 10.0
+            self.up_rate = up_bps / 10.0
+            self._up_tokens = 0.0
+
     # ---- computer -> modem --------------------------------------------
     def read(self, timeout):
         data = self.t.read(timeout)

@@ -212,7 +212,7 @@ def tcp_fetch(xp, dst, dport, path, sport):
     return body, dt
 
 
-def run_call(port, fast):
+def run_call(port, fast, number="5551234", connect="CONNECT 56000", rate=(3500, 7000)):
     xp = XP(port)
     r = xp.at("AT&FE0V1&C1&D2S0=0", "OK")
     check("OK" in r, "init string answered OK")
@@ -220,8 +220,8 @@ def run_call(port, fast):
     check("FakeModem" in r, "ATI3 identifies the modem")
     r = xp.at("ATS7=60S7?", "OK")
     check("060" in r, "S-registers set/read")
-    r = xp.at("ATDT5551234", "CONNECT", timeout=40)
-    check("CONNECT 56000" in r, "ATDT -> CONNECT 56000")
+    r = xp.at("ATDT" + number, "CONNECT", timeout=40)
+    check(connect in r, "ATDT%s -> %s" % (number, connect))
 
     # ---- LCP
     magic = b"\x12\x34\x56\x78"
@@ -327,9 +327,9 @@ def run_call(port, fast):
     body, dt = tcp_fetch(xp, lo, HTTP_PORT, "/small", 40001)
     check(body == SMALL, "download 12 KB through the NAT")
     if body == SMALL and not fast:
-        rate = len(SMALL) / dt
-        print("        throttled speed: %.1f KB/s (56k modem is ~5.6 KB/s)" % (rate / 1000))
-        check(3500 < rate < 7000, "speed feels like 56k")
+        speed = len(SMALL) / dt
+        print("        throttled speed: %.1f KB/s" % (speed / 1000))
+        check(rate[0] < speed < rate[1], "speed is right for %s" % connect)
     if fast:
         body, dt = tcp_fetch(xp, lo, HTTP_PORT, "/big", 40002)
         ok = body is not None and hashlib.sha1(body).digest() == hashlib.sha1(BIG).digest()
@@ -421,7 +421,10 @@ if __name__ == "__main__":
     print("== call 1: real 56k speed ==")
     start_modem(23231, fast=False)
     run_call(23231, fast=False)
-    print("== call 2: unthrottled, big download ==")
+    print("== call 2: ISDN 128k (dial 128) ==")
+    start_modem(23233, fast=False)
+    run_call(23233, fast=False, number="128", connect="CONNECT 128000", rate=(9000, 14500))
+    print("== call 3: unthrottled, big download ==")
     start_modem(23232, fast=True)
     run_call(23232, fast=True)
     print()
