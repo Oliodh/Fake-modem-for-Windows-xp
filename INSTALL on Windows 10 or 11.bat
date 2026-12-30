@@ -41,6 +41,8 @@ set SETUPC=
 if exist "%ProgramFiles%\com0com\setupc.exe" set "SETUPC=%ProgramFiles%\com0com\setupc.exe"
 if exist "%ProgramFiles(x86)%\com0com\setupc.exe" set "SETUPC=%ProgramFiles(x86)%\com0com\setupc.exe"
 if not defined SETUPC goto owncable
+powershell -NoProfile -Command "$p=[System.IO.Ports.SerialPort]::GetPortNames(); if (($p -contains '%MODEMPORT%') -and ($p -contains '%FAKEPORT%')) { exit 0 } else { exit 1 }"
+if not errorlevel 1 goto checkcable
 echo        com0com found. Creating the port pair %MODEMPORT% ^<-^> %FAKEPORT%...
 for %%d in ("%SETUPC%") do pushd "%%~dpd"
 setupc.exe --silent install PortName=%MODEMPORT% PortName=%FAKEPORT%

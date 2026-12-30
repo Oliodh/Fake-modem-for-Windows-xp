@@ -89,7 +89,7 @@ used instead. You can also pick the text window yourself: run
 
 ---
 
-## Windows 10 and 11 (new, not tried on a real PC yet)
+## Windows 10 and 11 (works: dialled on Windows 11, December 2026)
 
 FakeModem also runs on modern Windows. Windows 10 and 11 still have the
 "Standard 56000 bps Modem" driver and dial-up networking, so Windows really
@@ -102,11 +102,20 @@ trusts. You need **one** of these first:
 | Cable | Notes |
 |---|---|
 | **Two USB-to-serial adapters + a null-modem cable** | The sure way. Plug both adapters into the same PC and join them with the null-modem cable. Their drivers are signed, and Windows sees two real COM ports. |
-| **com0com 3.0.0.0 "signed"** (x64) | Free, but **tested on Windows 11 (December 2026): refused with Code 52**, because its 2016 signature isn't trusted any more. It may still work on older Windows 10. If Device Manager shows a yellow mark with Code 52, uninstall it and use the adapters. |
+| **com0com 3.0.0.0 "signed"** (x64) | Free. **With Secure Boot on, Windows 11 refuses it (Code 52)**, because its 2016 signature isn't trusted any more. It works on Windows 11 in *test-signing mode*, which needs Secure Boot turned off (see below). |
 | **A paid virtual serial port program** | Any program that makes a "pair" of COM ports with a signed driver works. |
 
-**Never turn off Secure Boot or driver signature checks to make a cable
-work.** Those protect the whole computer, and FakeModem isn't worth that.
+**Safest: keep Secure Boot on** and use the adapters or a paid program.
+Secure Boot protects the whole computer.
+
+**com0com with Secure Boot off (tested on Windows 11):** turn off Secure Boot
+in the BIOS, run `bcdedit /set testsigning on` in an administrator command
+prompt, restart (a "Test Mode" text appears in the corner), then install
+com0com x64 and run the installer below. This makes your PC easier to attack
+before Windows starts, and some games with anti-cheat won't run. To undo:
+uninstall com0com, `bcdedit /set testsigning off`, restart, and turn Secure
+Boot back on. If your disk uses BitLocker, find your recovery key *before*
+touching Secure Boot.
 
 **Install:**
 

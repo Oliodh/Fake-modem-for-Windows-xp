@@ -141,6 +141,39 @@ MdmProtocol=0
 """
 
 
+MODEM_CLASS = r"SYSTEM\CurrentControlSet\Control\Class\{4D36E96D-E325-11CE-BFC1-08002BE10318}"
+
+
+def modem_name(port):
+    """The name Windows gave the modem on `port`. It depends on the Windows
+    language: "Standard 56000 bps Modem" in English, "Standardmodem, 56000"
+    in Swedish. The dial-up connection must use exactly that name."""
+    try:
+        import winreg
+        cls = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, MODEM_CLASS)
+    except (ImportError, OSError):
+        return "Standard 56000 bps Modem"
+    i = 0
+    while True:
+        try:
+            sub = winreg.EnumKey(cls, i)
+        except OSError:
+            break
+        i += 1
+        try:
+            k = winreg.OpenKey(cls, sub)
+            attached = winreg.QueryValueEx(k, "AttachedTo")[0]
+            if attached.upper() == port.upper():
+                for value in ("FriendlyName", "DriverDesc"):
+                    try:
+                        return winreg.QueryValueEx(k, value)[0]
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return "Standard 56000 bps Modem"
+
+
 def make_connection(port):
     path = pbk_path()
     old = ""
@@ -149,9 +182,11 @@ def make_connection(port):
             old = f.read()
     text = remove_entry(old)
     entry = ENTRY_TEXT.format(name=ENTRY, port=port, guid=uuid.uuid4().hex.upper())
+    name = modem_name(port)
+    entry = entry.replace("=Standard 56000 bps Modem\n", "=%s\n" % name)
     with open(path, "w") as f:
         f.write((text + "\n" if text.strip() else "") + entry.replace("\r\n", "\n"))
-    print("  Dial-up connection '%s' created (modem on %s, number 555-1234)." % (ENTRY, port))
+    print("  Dial-up connection '%s' created (%s on %s, number 555-1234)." % (ENTRY, name, port))
     print("  Note: it does NOT take over your normal internet route (on purpose).")
 
 

@@ -275,7 +275,7 @@ class IPCPHandler(_CP):
         return "rej", None
 
     def on_up(self):
-        log.info("IPCP up: Windows XP is %s, gateway/DNS %s",
+        log.info("IPCP up: the computer is %s, gateway/DNS %s",
                  self.s.cfg.client_ip, self.s.cfg.gateway_ip)
         self.s.network_up()
 
