@@ -151,11 +151,11 @@ def is_ip(proto, p):
     return proto == 0x21
 
 
-def dns_query(name, ident=0x1234):
+def dns_query(name, ident=0x1234, qtype=1):
     q = struct.pack("!HHHHHH", ident, 0x0100, 1, 0, 0, 0)
     for part in name.split("."):
         q += bytes([len(part)]) + part.encode()
-    return q + b"\x00" + struct.pack("!HH", 1, 1)
+    return q + b"\x00" + struct.pack("!HH", qtype, 1)
 
 
 def tcp_fetch(xp, dst, dport, path, sport):
@@ -378,6 +378,11 @@ def run_call(port, fast, number="5551234", connect="CONNECT 56000", rate=(3500, 
     fake = p is not None and netstack.dns.answers_a(parse_ip(p)[2][8:])
     check(bool(fake) and all(a.startswith("172.31.") for a in fake),
           "DNS answers stand-in modem-line addresses (%s)" % fake)
+    xp.send(0x21, udp(GW, 1062, 53, dns_query("example.com", 0x7777, qtype=28)))
+    _, p = xp.recv(lambda pr, p: is_ip(pr, p) and p[9] == 17 and parse_ip(p)[2][8:10] == b"\x77\x77", 8)
+    msg = p is not None and parse_ip(p)[2][8:]
+    check(bool(msg) and struct.unpack("!H", msg[6:8])[0] == 0 and (msg[3] & 15) == 0,
+          "no IPv6 (AAAA) answers, so nothing can skip the modem over IPv6")
     stand_in = netstack.FAKE_IPS.fake_for("127.0.0.1")       # = our local test server
     body, dt = tcp_fetch(xp, stand_in, HTTP_PORT, "/small", 40040)
     check(body == SMALL, "download through a stand-in address goes over the modem")

@@ -46,6 +46,14 @@ def refuse(query, qend):
     return ident + struct.pack("!HHHHH", flags, 1, 0, 0, 0) + bytes(query[12:qend])
 
 
+def no_data(query, qend):
+    """A "this name has no records of that type" answer (NOERROR, empty)."""
+    ident = query[:2]
+    qflags = struct.unpack("!H", query[2:4])[0]
+    flags = 0x8000 | (qflags & 0x7900) | 0x0080         # QR, opcode, RD, RA, NOERROR
+    return ident + struct.pack("!HHHHH", flags, 1, 0, 0, 0) + bytes(query[12:qend])
+
+
 def answers_a(msg):
     """List of IPv4 addresses in the answer section."""
     out = []

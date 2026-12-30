@@ -332,6 +332,12 @@ class NetStack(object):
             conlog.info("BLOCK dns %s (in blocklist)", name)
             self._send_udp(orig_dst, 53, sport, dns.refuse(data, qend), peer)
             return
+        if self.cfg.fake_ip_dns and qtype in (28, 65):
+            # Whole-PC mode: no IPv6 addresses (AAAA) or address hints (HTTPS
+            # records), or programs could connect to the real address over
+            # IPv6 / the normal network and skip the modem. IPv4 only.
+            self._send_udp(orig_dst, 53, sport, dns.no_data(data, qend), peer)
+            return
         if len(self.dnsq) > 64:
             return
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
