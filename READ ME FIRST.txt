@@ -73,6 +73,7 @@ the **Dial** field (*Ring upp*) from `5551234` to one of these:
 | `336` | 33.6k modem (V.34+) | 33 600 / 33 600 bps | same as 28.8k (same standard) |
 | `5551234` or `56` | 56k modem (V.90) **(normal)** | 56 000 / 33 600 bps | the full classic screech |
 | `92` | 56k modem (V.92 Quick Connect) | 56 000 / 48 000 bps | shorter, no "bong" |
+| `72` | **FM-72: FakeModem's own modem** (made up!) | 72 000 / 40 000 bps | its own handshake: shimmer tone, glides, a note "duet", a bell, chugging, shimmer |
 | `64` | ISDN, one channel | 64 000 / 64 000 bps | just relay clicks |
 | `128` | ISDN, two channels | 128 000 / 128 000 bps | just relay clicks |
 
@@ -82,6 +83,12 @@ a second. You can listen to them all in the `extras` folder
 (`preview_14k4_V32bis.wav`, `preview_28k8_V34.wav`, `dialup_preview.wav` = 56k,
 `preview_56k_V92_quick.wav`, `preview_ISDN.wav`).
 128k is the fastest option. Any other number uses the normal 56k modem.
+
+**FM-72** is a modem standard that FakeModem invented. It never existed, and a
+real analog phone line couldn't carry 72k. Its handshake is made up too: the
+answer tone shimmers, the two modems say hello with gliding tones, swap
+notes in a little duet, test the line with a ringing bell chord, then
+"chug" while they train. Preview: `extras/preview_FM72_own_modem.wav`.
 
 ---
 

@@ -22,6 +22,7 @@ Other connection types sound like the real thing too:
   V.34 (28.8k/33.6k)  like V.90 but without step 8 (no digital learning)
   V.92             "Quick Connect": shorter tones, no line-probe bong
   ISDN             digital: just a relay click, no modem noise at all
+  FM-72            FakeModem's own made-up modem (see build_answer_fm72)
 
 Want a different sound?  Set `sound_file = C:\\path\\to\\your.wav` in
 fakemodem.ini and that file is played instead.
@@ -313,11 +314,71 @@ def build_isdn():
     return silence(0.3) + click(0.5) + silence(0.6) + click(0.35) + silence(0.4)
 
 
+def sweep(f0, f1, seconds, amp=0.35):
+    """A tone gliding from f0 to f1 Hz."""
+    n = _n(seconds)
+    out = [0.0] * n
+    ph = 0.0
+    for k in range(n):
+        f = f0 + (f1 - f0) * k / float(n)
+        ph += TWO_PI * f / RATE
+        out[k] = math.sin(ph) * amp
+    return _fade(out, 0.01)
+
+
+def bell(freqs, seconds, amp=0.5, decay=3.0):
+    """Struck harmonics that ring out, like a small bell."""
+    n = _n(seconds)
+    steps = [TWO_PI * f / RATE for f in freqs]
+    out = [0.0] * n
+    norm = amp / len(freqs) * 1.6
+    for k in range(n):
+        env = math.exp(-decay * k / float(RATE))
+        v = 0.0
+        for i, s in enumerate(steps):
+            v += math.sin(s * k) / (1.0 + 0.3 * i)
+        out[k] = v * norm * env
+    return _fade(out, 0.004)
+
+
+def build_answer_fm72():
+    """FM-72: FakeModem's own analog modem. Not a real standard!
+
+      1. "ANSfm"   answer tone 1950 Hz with a slow 4 Hz shimmer
+      2. "Hello"   the caller glides up 400->3400 Hz, the answerer glides down
+      3. "Duet"    the two modems swap notes (1100/1700 Hz): who can do what
+      4. "Bell"    a struck chord of 500..3500 Hz that rings out: line test
+      5. "Chug"    rhythmic noise pulses while the equalisers train
+      6. "Shimmer" the final hiss, sweeping softly, then silence = CONNECT
+    """
+    p = []
+    p += silence(0.25)
+    n = _n(1.0)
+    w = TWO_PI * 1950.0 / RATE
+    p += _fade([math.sin(w * k) * 0.42 * (0.8 + 0.2 * math.sin(TWO_PI * 4.0 * k / RATE))
+                for k in range(n)], 0.01)
+    p += silence(0.06)
+    p += sweep(400, 3400, 0.55, 0.35) + silence(0.04) + sweep(3400, 400, 0.55, 0.35)
+    p += silence(0.06)
+    rnd = random.Random(72)
+    for i in range(10):
+        p += tones([1100 if i % 2 == 0 else 1700, rnd.choice((600, 2300))], 0.075, 0.25)
+        p += silence(0.02)
+    p += silence(0.05)
+    p += bell([500 * i for i in range(1, 8)], 0.9, 0.7)
+    for i in range(9):
+        p += shaped_noise(0.08, 0.5, 700 + i, lo=0.3, hi=0.9) + silence(0.045)
+    p += mix(shaped_noise(1.8, 0.5, 790, lo=0.2, hi=0.8, wobble=1.5),
+             sweep(900, 2600, 1.8, 0.06))
+    return p
+
+
 ANSWER_BUILDERS = [
     ("v90", build_answer_part),
     ("v34", build_answer_v34),
     ("v32bis", build_answer_v32bis),
     ("v92", build_answer_v92),
+    ("fm72", build_answer_fm72),
 ]
 
 

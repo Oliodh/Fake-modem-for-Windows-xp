@@ -10,7 +10,7 @@ Everything runs on the XP computer itself.
 * Hayes AT command modem on a virtual COM cable (com0com)
 * PPP with PAP login, IPCP, and a built-in outbound-only NAT
 * Dial-up sound made from real V.90 signals (dial tone, DTMF, answer tone, V.8, training)
-* Throttled to real 56k speed. Dial `144`, `288`, `336`, `92`, `64` or `128` for 14.4k to ISDN 128k
+* Throttled to real 56k speed. Dial `144`, `288`, `336`, `92`, `64` or `128` for 14.4k to ISDN 128k, or `72` for FM-72, FakeModem's own made-up modem
 * **Whole PC mode:** every program goes online through the modem, not just the browser
 * **HTTPS helper:** old Internet Explorer gets modern https:// sites, with certificates checked
 * Safety: nothing can connect in, the home network and worm ports are blocked,
