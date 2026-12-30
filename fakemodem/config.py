@@ -46,6 +46,12 @@ SPEEDS = {
     "128": ("ISDN 128k (two channels)", 128000, 128000, "CONNECT 128000", "isdn"),
 }
 
+# The modem list in the FakeModem window, in order. FM-72 and FM-512 are
+# made up (no real modem ever did that over a phone line), so the window
+# shows them apart, under "Experimental modems".
+REAL_MODEMS = ["144", "288", "336", "56", "92", "64", "128"]
+EXPERIMENTAL_MODEMS = ["72", "512"]
+
 
 class Config(object):
     def __init__(self, path=None):

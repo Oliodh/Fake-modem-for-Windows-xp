@@ -40,6 +40,7 @@ class Modem(object):
         self.connected_at = None     # time.time() of CONNECT, for the window
         self.muted = False           # "Sound" box in the window
         self.ui_hangup = False       # "Hang up" button in the window
+        self.chosen = None           # modem picked in the window (a SPEEDS key), None = by number
         self.reset()
 
     # ------------------------------------------------------------------
@@ -321,11 +322,17 @@ class Modem(object):
             digits = self.last_number or "5551234"
         self.last_number = digits
         allowed = self.cfg.phone_numbers
-        self.profile = self.cfg.speed_for(digits)
-        preset = digits in SPEEDS
+        chosen = self.chosen
+        if chosen in SPEEDS:                 # picked in the window: any number works
+            self.profile = SPEEDS[chosen]
+            preset = True
+        else:
+            self.profile = self.cfg.speed_for(digits)
+            preset = digits in SPEEDS
         busy = bool(allowed) and digits not in allowed and not preset
         log.info("Dialling %s%s", digits, " (not in phonebook -> BUSY)" if busy
-                 else " -> %s" % self.profile[0])
+                 else " -> %s%s" % (self.profile[0],
+                                    " (chosen in the window)" if chosen in SPEEDS else ""))
 
         duration = self.cfg.dial_seconds
         if self.profile[4] == "isdn":

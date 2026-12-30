@@ -79,6 +79,8 @@ online, the speed right now, a 60-second speed graph, and the log.
 
 * **Hang up** ends the call from FakeModem's side.
 * **Modem sound** turns the handshake sound on or off.
+* **Choose your modem** picks the modem for the next call: the real ones,
+  or FM-72 / FM-512 under **Experimental modems**.
 * **Dial numbers...** lists the numbers that pick each modem.
 
 If the window can't open (Python without tkinter), the old black text window is
@@ -133,9 +135,16 @@ If Windows hangs up right after connecting, open the connection's
 
 ## Faster (or slower) connections
 
-You pick the connection type with the **phone number** you dial. In the
-**Connect FakeModem 56K** window (*Anslut* in Swedish), change the number in
-the **Dial** field (*Ring upp*) from `5551234` to one of these:
+**Easiest:** pick the modem in the FakeModem window, under **Choose your
+modem**. Then any number you dial uses that modem. FM-72 and FM-512 are in
+their own box, **Experimental modems**, because they are made up. Your
+choice is remembered the next time you start FakeModem. Picking a modem
+during a call counts from the next call.
+
+**Or by phone number:** with *By the number you dial* chosen, the number
+picks the modem. In the **Connect FakeModem 56K** window (*Anslut* in
+Swedish), change the number in the **Dial** field (*Ring upp*) from `5551234`
+to one of these:
 
 | Dial | Connection | Speed (down / up) | Sound |
 |---|---|---|---|

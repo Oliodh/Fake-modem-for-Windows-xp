@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 *.log
 wholepc_backup.txt
+modem_choice.txt

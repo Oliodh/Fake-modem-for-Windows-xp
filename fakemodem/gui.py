@@ -7,12 +7,13 @@ The modem itself runs in its own thread; this window only looks at it
 
 import collections
 import logging
+import os
 import time
 
 import tkinter as tk
 from tkinter import messagebox
 
-from .config import SPEEDS
+from .config import EXPERIMENTAL_MODEMS, REAL_MODEMS, SPEEDS
 
 PANEL = "#26282c"
 PANEL_EDGE = "#3a3d42"
@@ -183,11 +184,63 @@ class ModemWindow(object):
         f.columnconfigure(1, weight=1)
         f.columnconfigure(3, weight=1)
 
+        self._build_chooser()
+
         g = tk.Frame(self.root, padx=10)
         g.pack(fill="x")
         self.graph = tk.Canvas(g, height=60, bg="#0d1a0f", highlightthickness=1,
                                highlightbackground="#808080")
         self.graph.pack(fill="x")
+
+    def _build_chooser(self):
+        f = tk.LabelFrame(self.root, text=" Choose your modem ", padx=8, pady=4)
+        f.pack(fill="x", padx=10, pady=(0, 8))
+        self.choice_var = tk.StringVar(value=self._load_choice())
+        self.modem.chosen = None if self.choice_var.get() == "auto" else self.choice_var.get()
+
+        real = tk.Frame(f)
+        real.pack(side="left", fill="both", expand=True, anchor="n")
+        tk.Radiobutton(real, text="By the number you dial (56, 144, 512 ...)",
+                       variable=self.choice_var, value="auto",
+                       command=self.on_choose).grid(row=0, column=0, columnspan=2, sticky="w")
+        for i, key in enumerate(REAL_MODEMS):
+            tk.Radiobutton(real, text=SPEEDS[key][0], variable=self.choice_var, value=key,
+                           command=self.on_choose).grid(row=1 + i // 2, column=i % 2,
+                                                        sticky="w", padx=(0, 10))
+
+        exp = tk.LabelFrame(f, text=" Experimental modems ", fg="#b04a00", padx=6, pady=2)
+        exp.pack(side="left", fill="y", padx=(10, 0))
+        for key in EXPERIMENTAL_MODEMS:
+            tk.Radiobutton(exp, text=SPEEDS[key][0], variable=self.choice_var, value=key,
+                           command=self.on_choose).pack(anchor="w")
+        tk.Label(exp, text="Made up by FakeModem: no real\nphone-line modem was this fast.",
+                 fg="#777", justify="left").pack(anchor="w", pady=(2, 0))
+
+    def _choice_file(self):
+        return os.path.join(getattr(self.cfg, "base", "") or ".", "modem_choice.txt")
+
+    def _load_choice(self):
+        try:
+            with open(self._choice_file()) as fh:
+                val = fh.read().strip()
+        except (IOError, OSError):
+            return "auto"
+        return val if val in SPEEDS else "auto"
+
+    def on_choose(self):
+        val = self.choice_var.get()
+        self.modem.chosen = None if val == "auto" else val
+        try:
+            with open(self._choice_file(), "w") as fh:
+                fh.write(val + "\n")
+        except (IOError, OSError):
+            pass
+        log = logging.getLogger("fakemodem")
+        name = "by the number you dial" if val == "auto" else SPEEDS[val][0]
+        if self.modem.session is not None or self.modem.state == "DIALING":
+            log.info("Modem chosen: %s (from the next call)", name)
+        else:
+            log.info("Modem chosen: %s", name)
 
     def _build_buttons(self):
         f = tk.Frame(self.root, padx=10, pady=8)
@@ -209,7 +262,7 @@ class ModemWindow(object):
         f.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         sb = tk.Scrollbar(f)
         sb.pack(side="right", fill="y")
-        t = tk.Text(f, height=10, wrap="word", font=("Lucida Console", 8),
+        t = tk.Text(f, height=8, wrap="word", font=("Lucida Console", 8),
                     yscrollcommand=sb.set, bg="white", state="disabled")
         t.pack(side="left", fill="both", expand=True)
         sb.config(command=t.yview)
@@ -231,13 +284,15 @@ class ModemWindow(object):
                 pass
 
     def on_numbers(self):
-        lines = ["Change the phone number in the 'FakeModem 56K' dial-up",
-                 "window to pick the modem:", ""]
-        order = ["144", "288", "336", "56", "92", "72", "512", "64", "128"]
-        for num in order:
-            if num in SPEEDS:
-                lines.append("   %-5s  %s" % (num, SPEEDS[num][0]))
-        lines += ["", "Any other number: 56k modem (V.90)."]
+        lines = ["With \"By the number you dial\" chosen, the phone number in",
+                 "the 'FakeModem 56K' dial-up window picks the modem:", ""]
+        for num in REAL_MODEMS:
+            lines.append("   %-5s  %s" % (num, SPEEDS[num][0]))
+        lines += ["", "Experimental:"]
+        for num in EXPERIMENTAL_MODEMS:
+            lines.append("   %-5s  %s" % (num, SPEEDS[num][0]))
+        lines += ["", "Any other number: 56k modem (V.90).",
+                  "Pick a modem in the window and any number uses that one."]
         messagebox.showinfo("FakeModem - dial numbers", "\n".join(lines), parent=self.root)
 
     def on_close(self):

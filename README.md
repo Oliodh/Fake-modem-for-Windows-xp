@@ -9,6 +9,7 @@ Everything runs on the XP computer itself.
 
 * Hayes AT command modem on a virtual COM cable (com0com)
 * A modem-style window with blinking HS/CD/OH/RD/SD lights, live speed graph, call timer and log
+* Pick the modem in the window: 14.4k to ISDN 128k, plus FM-72 and FM-512 under "Experimental modems" (works the same on XP and Windows 10/11)
 * PPP with PAP login, IPCP, and a built-in outbound-only NAT
 * Dial-up sound made from real V.90 signals (dial tone, DTMF, answer tone, V.8, training)
 * Throttled to real 56k speed. Dial `144`, `288`, `336`, `92`, `64` or `128` for 14.4k to ISDN 128k, or `72` / `512` for FM-72 / FM-512, FakeModem's own made-up modems
