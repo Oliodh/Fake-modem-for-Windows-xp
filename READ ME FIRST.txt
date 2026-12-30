@@ -134,8 +134,12 @@ through FakeModem, at real modem speed. Your normal browser windows keep
 using your normal fast internet. That's why plain Chrome still feels fast.
 For Firefox or another browser, set its proxy to **`172.31.233.1` port
 `8080`** while you're dialled in. Modern browsers do https themselves, so
-the HTTPS helper isn't needed there. "Whole PC on the modem" also works on
-Windows 10/11, but it's less tested there than on XP.
+the HTTPS helper isn't needed there. "Whole PC on the modem" works on
+Windows 11 too (tested): dial in first, then right-click `Whole PC on modem
+ON.bat` and choose *Run as administrator*. Every program, this includes Windows
+Update, Discord and games, then goes at modem speed. If the call drops there is
+no internet until you dial again or run `Whole PC on modem OFF.bat` (also as
+administrator).
 
 If Windows hangs up right after connecting, open the connection's
 *Properties, Security* tab and allow **Unencrypted password (PAP)**.
